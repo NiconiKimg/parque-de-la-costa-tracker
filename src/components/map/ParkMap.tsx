@@ -8,7 +8,7 @@ import { findParkRoute } from '../../services/pathfindingService';
 import type { Coordinates, GeoPosition, RideDefinition } from '../../types';
 import type { RideStats } from '../../utils/tripAnalytics';
 
-export type MapLayerMode = 'osm' | 'satellite' | 'topo' | 'streets';
+export type MapLayerMode = 'osm' | 'satellite';
 
 export interface NavDestination {
   readonly type: 'ride' | 'restroom';
@@ -30,8 +30,7 @@ export const MAP_LAYER_OPTIONS: readonly MapLayerOption[] = [
   {
     id: 'osm',
     label: 'Estándar',
-    url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
-    subdomains: 'abc',
+    url: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
     attribution: '&copy; OpenStreetMap',
     maxNativeZoom: 18,
     maxZoom: 19,
@@ -46,24 +45,6 @@ export const MAP_LAYER_OPTIONS: readonly MapLayerOption[] = [
     maxZoom: 19,
     darkLabels: true,
   },
-  {
-    id: 'topo',
-    label: 'Relieve',
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
-    attribution: '&copy; Esri Topo',
-    maxNativeZoom: 17,
-    maxZoom: 19,
-    darkLabels: false,
-  },
-  {
-    id: 'streets',
-    label: 'Urbano',
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
-    attribution: '&copy; Esri Streets',
-    maxNativeZoom: 17,
-    maxZoom: 19,
-    darkLabels: false,
-  },
 ];
 
 const PARK_GPS_RADIUS_METERS = 800;
@@ -73,8 +54,7 @@ function getLayerOption(mode: MapLayerMode): MapLayerOption {
     MAP_LAYER_OPTIONS.find((item) => item.id === mode) ?? {
       id: 'osm',
       label: 'Estándar',
-      url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
-      subdomains: 'abc',
+      url: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
       attribution: '&copy; OpenStreetMap',
       maxNativeZoom: 18,
       maxZoom: 19,
@@ -217,6 +197,7 @@ export function ParkMap({
   const userMarkerRef = useRef<L.Marker | null>(null);
   const userAccuracyRef = useRef<L.Circle | null>(null);
   const routeLineRef = useRef<L.Polyline | null>(null);
+  const activeLayerModeRef = useRef<MapLayerMode>(layerMode);
   const isPlacingRef = useRef<boolean>(isPlacingPin);
   const onPlacePinRef = useRef(onPlaceManualPin);
 
@@ -288,29 +269,17 @@ export function ParkMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    if (activeLayerModeRef.current === layerMode) return;
+    activeLayerModeRef.current = layerMode;
 
-    const previousLayer = tileLayerRef.current;
-    const nextLayer = createTileLayer(layerMode);
-    let swapped = false;
+    if (tileLayerRef.current && map.hasLayer(tileLayerRef.current)) {
+      map.removeLayer(tileLayerRef.current);
+    }
 
-    const finishSwap = (): void => {
-      if (swapped) return;
-      swapped = true;
-      if (previousLayer && previousLayer !== nextLayer && map.hasLayer(previousLayer)) {
-        map.removeLayer(previousLayer);
-      }
-    };
-
-    nextLayer.once('load', finishSwap);
-    nextLayer.addTo(map);
+    const nextLayer = createTileLayer(layerMode).addTo(map);
     nextLayer.bringToBack();
     tileLayerRef.current = nextLayer;
-
-    const fallbackId = window.setTimeout(finishSwap, 1600);
-    return () => {
-      window.clearTimeout(fallbackId);
-      nextLayer.off('load', finishSwap);
-    };
+    map.invalidateSize({ animate: false });
   }, [layerMode]);
 
   useEffect(() => {
@@ -506,11 +475,15 @@ export function ParkMap({
 
   return (
     <div
-      ref={containerRef}
       className={`pdc-map-container h-full w-full ${darkLabels ? 'is-sat' : ''} ${
         isPlacingPin ? 'cursor-crosshair' : ''
       }`}
-      aria-label="Mapa interactivo del Parque de la Costa"
-    />
+    >
+      <div
+        ref={containerRef}
+        className="h-full w-full"
+        aria-label="Mapa interactivo del Parque de la Costa"
+      />
+    </div>
   );
 }

@@ -21,6 +21,8 @@ interface WishlistViewProps {
   readonly onNavigateToRide: (rideId: string) => void;
 }
 
+type WishlistTab = 'group' | 'personal';
+
 export function WishlistView({
   rides,
   statsMap,
@@ -31,55 +33,67 @@ export function WishlistView({
   onSelectRide,
   onNavigateToRide,
 }: WishlistViewProps): React.JSX.Element {
+  const [tab, setTab] = useState<WishlistTab>('group');
+  const [showPicker, setShowPicker] = useState<boolean>(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
-  const [showPicker, setShowPicker] = useState<boolean>(false);
 
   const membersById = useMemo(
     () => new Map(members.map((member) => [member.id, member])),
     [members],
   );
 
-  const { groupItems, availableToAdd, completedCount, myCount } = useMemo(() => {
-    const items: {
+  const { groupItems, personalItems, availableToAdd } = useMemo(() => {
+    const group: {
+      readonly ride: RideDefinition;
+      readonly memberIds: readonly string[];
+      readonly completed: boolean;
+      readonly likedByMe: boolean;
+    }[] = [];
+    const personal: {
       readonly ride: RideDefinition;
       readonly memberIds: readonly string[];
       readonly completed: boolean;
       readonly likedByMe: boolean;
     }[] = [];
     const available: RideDefinition[] = [];
-    let completedTotal = 0;
-    let mine = 0;
 
     for (const ride of rides) {
       const stats = statsMap.get(ride.id);
       const memberIds = stats?.wishlistMemberIds ?? [];
       const visited = (stats?.visitCount ?? 0) > 0;
       const likedByMe = memberIds.includes(activeMemberId);
-      if (likedByMe) mine += 1;
 
       if (memberIds.length > 0) {
-        if (visited) completedTotal += 1;
-        items.push({ ride, memberIds, completed: visited, likedByMe });
+        group.push({ ride, memberIds, completed: visited, likedByMe });
+      }
+      if (likedByMe) {
+        personal.push({ ride, memberIds, completed: visited, likedByMe: true });
       } else {
         available.push(ride);
       }
     }
 
-    items.sort(
-      (a, b) =>
-        Number(a.completed) - Number(b.completed) ||
-        b.memberIds.length - a.memberIds.length ||
-        a.ride.name.localeCompare(b.ride.name, 'es'),
-    );
+    const byStatusAndName = (
+      a: { readonly completed: boolean; readonly memberIds: readonly string[]; readonly ride: RideDefinition },
+      b: { readonly completed: boolean; readonly memberIds: readonly string[]; readonly ride: RideDefinition },
+    ): number =>
+      Number(a.completed) - Number(b.completed) ||
+      b.memberIds.length - a.memberIds.length ||
+      a.ride.name.localeCompare(b.ride.name, 'es');
+
+    group.sort(byStatusAndName);
+    personal.sort(byStatusAndName);
 
     return {
-      groupItems: items,
+      groupItems: group,
+      personalItems: personal,
       availableToAdd: available,
-      completedCount: completedTotal,
-      myCount: mine,
     };
   }, [rides, statsMap, activeMemberId]);
+
+  const activeItems = tab === 'group' ? groupItems : personalItems;
+  const completedCount = activeItems.filter((item) => item.completed).length;
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -89,7 +103,7 @@ export function WishlistView({
     return () => {
       ctx.revert();
     };
-  }, [groupItems.length, showPicker]);
+  }, [tab, activeItems.length, showPicker]);
 
   const handleHeartClick = (
     rideId: string,
@@ -105,22 +119,49 @@ export function WishlistView({
 
       <div
         ref={containerRef}
-        className="relative z-10 mx-auto max-w-md space-y-6 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))]"
+        className="relative z-10 mx-auto max-w-md space-y-5 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))]"
       >
-        <header className="flex items-end justify-between">
-          <div>
-            <p className="text-[11px] font-bold tracking-[0.14em] text-rose-500 uppercase">
-              Compartida
-            </p>
-            <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">
-              Wishlist del grupo
-            </h1>
+        <header className="space-y-4">
+          <div className="flex items-end justify-between">
+            <div>
+              <p className="text-[11px] font-bold tracking-[0.14em] text-rose-500 uppercase">
+                {tab === 'group' ? 'Compartida' : 'Tu selección'}
+              </p>
+              <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900">
+                {tab === 'group' ? 'Wishlist del grupo' : 'Mi wishlist'}
+              </h1>
+            </div>
+            {activeItems.length > 0 && (
+              <span className="tabular-nums-display text-xs font-bold text-slate-600">
+                {completedCount}/{activeItems.length}
+              </span>
+            )}
           </div>
-          {groupItems.length > 0 && (
-            <span className="tabular-nums-display text-xs font-bold text-slate-600">
-              {completedCount}/{groupItems.length}
-            </span>
-          )}
+
+          <div className="grid grid-cols-2 rounded-full bg-white/80 p-1 shadow-xs backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => setTab('group')}
+              className={`rounded-full py-2 text-xs font-bold transition ${
+                tab === 'group'
+                  ? 'bg-rose-500 text-white shadow-sm'
+                  : 'text-slate-600'
+              }`}
+            >
+              Grupo
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('personal')}
+              className={`rounded-full py-2 text-xs font-bold transition ${
+                tab === 'personal'
+                  ? 'bg-rose-500 text-white shadow-sm'
+                  : 'text-slate-600'
+              }`}
+            >
+              Individual
+            </button>
+          </div>
         </header>
 
         <div className="flex items-center justify-between gap-2">
@@ -133,22 +174,22 @@ export function WishlistView({
             <span>{showPicker ? 'Listo' : 'Agregar juegos'}</span>
           </button>
 
-          {myCount > 0 && (
+          {tab === 'personal' && personalItems.length > 0 && (
             <button
               type="button"
               onClick={onClearMyWishlist}
               className="text-xs font-semibold text-rose-600 transition active:opacity-70"
             >
-              Quitar los míos
+              Limpiar la mía
             </button>
           )}
         </div>
 
         {showPicker && (
-          <section className="divide-y divide-slate-200/70 rounded-2xl border border-white/80 bg-white/80 px-3 backdrop-blur-md">
+          <section className="divide-y divide-slate-200/70 rounded-2xl border border-white/80 bg-white/84 px-3 backdrop-blur-md">
             {availableToAdd.length === 0 ? (
               <p className="py-4 text-center text-xs text-slate-500">
-                Todos los juegos ya están en la wishlist.
+                Ya agregaste todos los juegos a tu wishlist.
               </p>
             ) : (
               availableToAdd.map((ride) => (
@@ -182,19 +223,23 @@ export function WishlistView({
         )}
 
         <section ref={listRef}>
-          {groupItems.length === 0 ? (
-            <div className="rounded-2xl border border-white/80 bg-white/70 px-5 py-8 text-center backdrop-blur-sm">
+          {activeItems.length === 0 ? (
+            <div className="rounded-2xl border border-white/80 bg-white/75 px-5 py-8 text-center backdrop-blur-sm">
               <Heart className="mx-auto mb-2 h-6 w-6 text-rose-400" />
               <p className="text-sm font-semibold text-slate-700">
-                Todavía no agregaron juegos
+                {tab === 'group'
+                  ? 'Todavía nadie agregó juegos'
+                  : 'Todavía no agregaste juegos'}
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                Sumalos desde acá, la Lista o el Mapa. Cada juego aparece una sola vez.
+                {tab === 'group'
+                  ? 'Lo que cada persona sume a su wishlist individual aparece acá con su nombre.'
+                  : 'Sumalos desde acá, la Lista o el Mapa.'}
               </p>
             </div>
           ) : (
             <div className="divide-y divide-slate-200/80 border-t border-slate-200/80">
-              {groupItems.map(({ ride, memberIds, completed, likedByMe }) => (
+              {activeItems.map(({ ride, memberIds, completed, likedByMe }) => (
                 <div
                   key={ride.id}
                   data-row-animate
@@ -232,22 +277,26 @@ export function WishlistView({
                     >
                       {ride.name}
                     </p>
-                    <div className="mt-1 flex items-center gap-1">
-                      {memberIds.map((memberId) => {
-                        const member = membersById.get(memberId);
-                        if (!member) return null;
-                        return (
-                          <span
-                            key={memberId}
-                            className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
-                            style={{ backgroundColor: member.color }}
-                            title={member.name}
-                          >
-                            {member.name.slice(0, 1).toUpperCase()}
-                          </span>
-                        );
-                      })}
-                    </div>
+                    {tab === 'group' && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {memberIds.map((memberId) => {
+                          const member = membersById.get(memberId);
+                          if (!member) return null;
+                          return (
+                            <span
+                              key={memberId}
+                              className="inline-flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-2xs"
+                            >
+                              <span
+                                className="h-2 w-2 rounded-full"
+                                style={{ backgroundColor: member.color }}
+                              />
+                              <span>{member.name}</span>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
                   </button>
 
                   <div className="flex shrink-0 items-center gap-1.5">
@@ -268,7 +317,7 @@ export function WishlistView({
                           ? 'bg-rose-500 text-white'
                           : 'bg-white text-slate-400 shadow-xs'
                       }`}
-                      aria-label={likedByMe ? 'Quitar mi voto' : 'Sumar mi voto'}
+                      aria-label={likedByMe ? 'Quitar de mi wishlist' : 'Sumar a mi wishlist'}
                     >
                       <Heart className={`h-4 w-4 ${likedByMe ? 'fill-current' : ''}`} />
                     </button>

@@ -44,3 +44,10 @@ create policy "excursions_auth_update"
   to authenticated
   using (true)
   with check (true);
+
+drop policy if exists "excursions_auth_delete" on public.excursions;
+create policy "excursions_auth_delete"
+  on public.excursions
+  for delete
+  to authenticated
+  using (auth.uid()::text = created_by);

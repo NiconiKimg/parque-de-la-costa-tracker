@@ -1,6 +1,6 @@
 {
-  "name": "Parque de la Costa · Pasaporte Full",
-  "short_name": "PDC Tracker",
+  "name": "Parque de la Costa",
+  "short_name": "Parque Costa",
   "description": "Mapa en vivo, contador de subidas y puntajes del grupo en el Parque de la Costa.",
   "start_url": "/",
   "display": "standalone",

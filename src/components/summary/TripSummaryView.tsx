@@ -354,47 +354,49 @@ export function TripSummaryView({
           </section>
         )}
 
-        <section className="space-y-3">
-          <h2 className="text-[11px] font-bold tracking-[0.12em] text-slate-400 uppercase">
-            Línea de tiempo
-          </h2>
-          {activeTimeline.length === 0 ? (
-            <p className="py-3 text-sm text-slate-500">
-              Todavía no hay subidas registradas.
-            </p>
-          ) : (
-            <div
-              ref={timelineRef}
-              className="divide-y divide-slate-200/70 border-t border-slate-200/70"
-            >
-              {activeTimeline.slice(0, 30).map((entry) => (
-                <button
-                  key={entry.log.id}
-                  data-row-animate
-                  type="button"
-                  onClick={() => onSelectRide(entry.ride.id)}
-                  className="flex w-full items-center justify-between py-2.5 text-left"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="tabular-nums-display shrink-0 text-xs font-semibold text-slate-400">
-                      {formatTime(entry.log.timestamp)}
-                    </span>
-                    <span className="truncate text-sm font-semibold text-slate-900">
-                      {entry.ride.name}
-                    </span>
-                  </div>
-                  {entry.member && (
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: entry.member.color }}
-                      title={entry.member.name}
-                    />
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
+        {mode === 'personal' && (
+          <section className="space-y-3">
+            <h2 className="text-[11px] font-bold tracking-[0.12em] text-slate-400 uppercase">
+              Línea de tiempo
+            </h2>
+            {activeTimeline.length === 0 ? (
+              <p className="py-3 text-sm text-slate-500">
+                Todavía no hay subidas registradas.
+              </p>
+            ) : (
+              <div
+                ref={timelineRef}
+                className="divide-y divide-slate-200/70 border-t border-slate-200/70"
+              >
+                {activeTimeline.slice(0, 30).map((entry) => (
+                  <button
+                    key={entry.log.id}
+                    data-row-animate
+                    type="button"
+                    onClick={() => onSelectRide(entry.ride.id)}
+                    className="flex w-full items-center justify-between py-2.5 text-left"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="tabular-nums-display shrink-0 text-xs font-semibold text-slate-400">
+                        {formatTime(entry.log.timestamp)}
+                      </span>
+                      <span className="truncate text-sm font-semibold text-slate-900">
+                        {entry.ride.name}
+                      </span>
+                    </div>
+                    {entry.member && (
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: entry.member.color }}
+                        title={entry.member.name}
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         <footer className="space-y-3 border-t border-slate-200/80 pt-5 text-xs text-slate-500">
           <div className="flex items-center justify-between">

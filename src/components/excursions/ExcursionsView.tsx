@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Copy, LogOut, Plus, Users } from 'lucide-react';
+import { Check, ChevronRight, Copy, LogOut, Plus, Trash2, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { animateExcursionsEntrance, gsap } from '../../animations';
 import type { AuthUser, ExcursionSummary } from '../../types';
@@ -14,6 +14,7 @@ interface ExcursionsViewProps {
   readonly onCreate: (name: string, date: string) => Promise<void>;
   readonly onJoin: (code: string) => Promise<void>;
   readonly onOpen: (excursionId: string) => void;
+  readonly onDelete: (excursionId: string) => Promise<void>;
   readonly onSignOut: () => void;
 }
 
@@ -31,6 +32,7 @@ export function ExcursionsView({
   onCreate,
   onJoin,
   onOpen,
+  onDelete,
   onSignOut,
 }: ExcursionsViewProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -39,6 +41,7 @@ export function ExcursionsView({
   const [newName, setNewName] = useState<string>('');
   const [newDate, setNewDate] = useState<string>(getTodayIso);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState<boolean>(false);
 
   useEffect(() => {
@@ -83,6 +86,20 @@ export function ExcursionsView({
     window.setTimeout(() => {
       setCopiedCode((prev) => (prev === code ? null : prev));
     }, 1500);
+  };
+
+  const handleConfirmDelete = async (
+    excursionId: string,
+    event: React.MouseEvent<HTMLButtonElement>,
+  ): Promise<void> => {
+    event.stopPropagation();
+    setIsBusy(true);
+    try {
+      await onDelete(excursionId);
+      setConfirmDeleteId(null);
+    } finally {
+      setIsBusy(false);
+    }
   };
 
   return (
@@ -235,21 +252,58 @@ export function ExcursionsView({
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={(event) => handleCopyCode(item.code, event)}
-                      className="tabular-nums-display flex items-center gap-1 rounded-full bg-slate-200/80 px-2.5 py-1 text-[11px] font-bold text-slate-700"
-                      title="Copiar código"
-                    >
-                      <span>{item.code}</span>
-                      {copiedCode === item.code ? (
-                        <Check className="h-3 w-3 text-teal-700" />
-                      ) : (
-                        <Copy className="h-3 w-3" />
-                      )}
-                    </button>
-                    <ChevronRight className="h-4 w-4 text-slate-400" />
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {confirmDeleteId === item.id ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={(event) => void handleConfirmDelete(item.id, event)}
+                          className="rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                        >
+                          Borrar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setConfirmDeleteId(null);
+                          }}
+                          className="rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                        >
+                          No
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={(event) => handleCopyCode(item.code, event)}
+                          className="tabular-nums-display flex items-center gap-1 rounded-full bg-slate-200/80 px-2.5 py-1 text-[11px] font-bold text-slate-700"
+                          title="Copiar código"
+                        >
+                          <span>{item.code}</span>
+                          {copiedCode === item.code ? (
+                            <Check className="h-3 w-3 text-teal-700" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setConfirmDeleteId(item.id);
+                          }}
+                          className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                          aria-label={`Eliminar ${item.name}`}
+                          title={item.createdBy === user.id ? 'Eliminar excursión' : 'Salir de la excursión'}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                        <ChevronRight className="h-4 w-4 text-slate-400" />
+                      </>
+                    )}
                   </div>
                 </div>
               ))}

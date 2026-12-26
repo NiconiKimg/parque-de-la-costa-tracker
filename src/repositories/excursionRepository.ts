@@ -17,6 +17,7 @@ export interface ExcursionRepository {
   create(name: string, date: string, creator: AuthUser): Promise<Excursion>;
   joinByCode(code: string, user: AuthUser): Promise<JoinExcursionResult>;
   saveTripState(excursionId: string, state: TripState): Promise<void>;
+  remove(excursionId: string, userId: string): Promise<void>;
   subscribe(excursionId: string, listener: TripStateListener): () => void;
 }
 
@@ -231,6 +232,29 @@ export class LocalExcursionRepository implements ExcursionRepository {
     writeLocalExcursions(updated);
   }
 
+  public async remove(excursionId: string, userId: string): Promise<void> {
+    const all = readLocalExcursions();
+    const target = all.find((item) => item.id === excursionId);
+    if (!target) return;
+    if (target.createdBy === userId) {
+      writeLocalExcursions(all.filter((item) => item.id !== excursionId));
+      return;
+    }
+    const updated = all.map((item) => {
+      if (item.id !== excursionId) return item;
+      return {
+        ...item,
+        memberIds: item.memberIds.filter((id) => id !== userId),
+        state: {
+          ...item.state,
+          members: item.state.members.filter((m) => m.id !== userId),
+          updatedAt: Date.now(),
+        },
+      };
+    });
+    writeLocalExcursions(updated);
+  }
+
   public subscribe(excursionId: string, listener: TripStateListener): () => void {
     const handleStorage = (event: StorageEvent): void => {
       if (event.key !== LOCAL_EXCURSIONS_KEY || !event.newValue) return;
@@ -430,6 +454,43 @@ export class SupabaseExcursionRepository implements ExcursionRepository {
         updated_at: state.updatedAt,
       })
       .eq('id', excursionId);
+  }
+
+  public async remove(excursionId: string, userId: string): Promise<void> {
+    const { data, error } = await this.client
+      .from('excursions')
+      .select('id,name,code,date,created_by,member_ids,payload,updated_at')
+      .eq('id', excursionId)
+      .maybeSingle();
+
+    if (error || !data) return;
+    const row = parseSupabaseRow(data);
+    if (!row) return;
+
+    // Primero quitamos al usuario de member_ids (funciona con la politica UPDATE actual)
+    const nextMemberIds = row.member_ids.filter((id) => id !== userId);
+    const exc = rowToExcursion(row);
+    if (exc) {
+      const nextState: TripState = {
+        ...exc.state,
+        members: exc.state.members.filter((m) => m.id !== userId),
+        updatedAt: Date.now(),
+      };
+      await this.client
+        .from('excursions')
+        .update({
+          member_ids: nextMemberIds,
+          payload: nextState,
+          updated_at: nextState.updatedAt,
+        })
+        .eq('id', excursionId);
+    }
+
+    // Si es el creador, intentamos borrar el registro definitivamente
+    if (row.created_by === userId) {
+      await this.client.from('excursions').delete().eq('id', excursionId);
+    }
+    this.lastSeenMap.delete(excursionId);
   }
 
   public subscribe(excursionId: string, listener: TripStateListener): () => void {

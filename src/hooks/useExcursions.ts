@@ -11,6 +11,7 @@ export interface ExcursionsController {
   createExcursion(name: string, date: string): Promise<Excursion | null>;
   joinByCode(code: string): Promise<Excursion | null>;
   openExcursion(excursionId: string): Promise<Excursion | null>;
+  deleteExcursion(excursionId: string): Promise<void>;
 }
 
 export function useExcursions(
@@ -82,6 +83,16 @@ export function useExcursions(
     [repository],
   );
 
+  const deleteExcursion = useCallback(
+    async (excursionId: string): Promise<void> => {
+      if (!user) return;
+      setError(null);
+      await repository.remove(excursionId, user.id);
+      await refresh();
+    },
+    [user, repository, refresh],
+  );
+
   return {
     excursions,
     isLoading,
@@ -91,5 +102,6 @@ export function useExcursions(
     createExcursion,
     joinByCode,
     openExcursion,
+    deleteExcursion,
   };
 }

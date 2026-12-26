@@ -489,6 +489,14 @@ export function App(): React.JSX.Element {
     [excursionsState],
   );
 
+  const handleDelete = useCallback(
+    async (excursionId: string): Promise<void> => {
+      await excursionsState.deleteExcursion(excursionId);
+      setActiveExcursion((prev) => (prev?.id === excursionId ? null : prev));
+    },
+    [excursionsState],
+  );
+
   const handleSignOut = useCallback((): void => {
     setActiveExcursion(null);
     void auth.signOut();
@@ -527,6 +535,7 @@ export function App(): React.JSX.Element {
         onCreate={handleCreate}
         onJoin={handleJoin}
         onOpen={handleOpen}
+        onDelete={handleDelete}
         onSignOut={handleSignOut}
       />
     );
