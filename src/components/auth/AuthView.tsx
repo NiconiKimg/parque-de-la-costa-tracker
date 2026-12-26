@@ -6,6 +6,7 @@ import {
   animateAuthWaveLoop,
   gsap,
 } from '../../animations';
+import { FEATURES } from '../../config/features';
 import { BrandLogo } from '../brand/BrandLogo';
 
 interface AuthViewProps {
@@ -173,116 +174,135 @@ export function AuthView({
         className="relative z-10 mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-7"
       >
         <header data-auth-animate className="flex flex-col items-center space-y-3 text-center">
-          <BrandLogo size={62} className="rounded-[16px] shadow-[0_12px_28px_rgba(15,23,42,0.18)]" />
+          <BrandLogo
+            size={FEATURES.emailAuthEnabled ? 62 : 76}
+            className="rounded-[18px] shadow-[0_12px_28px_rgba(15,23,42,0.18)]"
+          />
           <h1 className="text-[28px] font-extrabold tracking-tight text-slate-900">
             Parque de la Costa
           </h1>
         </header>
 
-        <div
-          data-auth-animate
-          className="relative grid grid-cols-2 rounded-full bg-white/80 p-1 shadow-sm backdrop-blur-md"
-          role="tablist"
-        >
-          <span
-            ref={indicatorRef}
-            className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-slate-900 shadow-sm"
-          />
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'login'}
-            onClick={() => handleTabSwitch('login')}
-            className={`relative z-10 rounded-full py-2.5 text-xs font-bold transition-colors ${
-              tab === 'login' ? 'text-white' : 'text-slate-600'
-            }`}
-          >
-            Ingresar
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'register'}
-            onClick={() => handleTabSwitch('register')}
-            className={`relative z-10 rounded-full py-2.5 text-xs font-bold transition-colors ${
-              tab === 'register' ? 'text-white' : 'text-slate-600'
-            }`}
-          >
-            Crear cuenta
-          </button>
-        </div>
+        {FEATURES.emailAuthEnabled && (
+          <>
+            <div
+              data-auth-animate
+              className="relative grid grid-cols-2 rounded-full bg-white/80 p-1 shadow-sm backdrop-blur-md"
+              role="tablist"
+            >
+              <span
+                ref={indicatorRef}
+                className="pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-slate-900 shadow-sm"
+              />
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'login'}
+                onClick={() => handleTabSwitch('login')}
+                className={`relative z-10 rounded-full py-2.5 text-xs font-bold transition-colors ${
+                  tab === 'login' ? 'text-white' : 'text-slate-600'
+                }`}
+              >
+                Ingresar
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'register'}
+                onClick={() => handleTabSwitch('register')}
+                className={`relative z-10 rounded-full py-2.5 text-xs font-bold transition-colors ${
+                  tab === 'register' ? 'text-white' : 'text-slate-600'
+                }`}
+              >
+                Crear cuenta
+              </button>
+            </div>
 
-        <form
-          ref={formPanelRef}
-          data-auth-animate
-          onSubmit={handleSubmit}
-          className="space-y-3"
-        >
-          {tab === 'register' && (
-            <input
-              type="text"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Tu nombre"
-              autoComplete="name"
-              required
-              maxLength={24}
-              className="w-full rounded-2xl border border-white/80 bg-white/88 px-4 py-3.5 text-sm text-slate-900 shadow-xs backdrop-blur-md placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-            />
+            <form
+              ref={formPanelRef}
+              data-auth-animate
+              onSubmit={handleSubmit}
+              className="space-y-3"
+            >
+              {tab === 'register' && (
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Tu nombre"
+                  autoComplete="name"
+                  required
+                  maxLength={24}
+                  className="w-full rounded-2xl border border-white/80 bg-white/88 px-4 py-3.5 text-sm text-slate-900 shadow-xs backdrop-blur-md placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+                />
+              )}
+
+              <input
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="Email"
+                autoComplete="email"
+                required
+                className="w-full rounded-2xl border border-white/80 bg-white/88 px-4 py-3.5 text-sm text-slate-900 shadow-xs backdrop-blur-md placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+              />
+
+              <input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Contraseña"
+                autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
+                required
+                minLength={6}
+                className="w-full rounded-2xl border border-white/80 bg-white/88 px-4 py-3.5 text-sm text-slate-900 shadow-xs backdrop-blur-md placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+              />
+
+              {error && (
+                <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full rounded-full bg-slate-900 py-3.5 text-sm font-bold text-white shadow-[0_10px_24px_rgba(15,23,42,0.22)] transition active:scale-[0.98] disabled:opacity-60"
+              >
+                {isSubmitting
+                  ? 'Ingresando...'
+                  : tab === 'login'
+                    ? 'Iniciar sesión'
+                    : 'Registrarme'}
+              </button>
+            </form>
+          </>
+        )}
+
+        <div data-auth-animate className="space-y-3">
+          {FEATURES.emailAuthEnabled && (
+            <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-400 uppercase">
+              <span className="h-px flex-1 bg-slate-300/70" />
+              <span>o</span>
+              <span className="h-px flex-1 bg-slate-300/70" />
+            </div>
           )}
 
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="Email"
-            autoComplete="email"
-            required
-            className="w-full rounded-2xl border border-white/80 bg-white/88 px-4 py-3.5 text-sm text-slate-900 shadow-xs backdrop-blur-md placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-          />
-
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Contraseña"
-            autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
-            required
-            minLength={6}
-            className="w-full rounded-2xl border border-white/80 bg-white/88 px-4 py-3.5 text-sm text-slate-900 shadow-xs backdrop-blur-md placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-          />
-
-          {error && (
-            <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+          {!FEATURES.emailAuthEnabled && error && (
+            <p className="rounded-xl bg-red-50 px-3 py-2 text-center text-xs font-semibold text-red-700">
               {error}
             </p>
           )}
 
           <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full rounded-full bg-slate-900 py-3.5 text-sm font-bold text-white shadow-[0_10px_24px_rgba(15,23,42,0.22)] transition active:scale-[0.98] disabled:opacity-60"
-          >
-            {isSubmitting
-              ? 'Ingresando...'
-              : tab === 'login'
-                ? 'Iniciar sesión'
-                : 'Registrarme'}
-          </button>
-        </form>
-
-        <div data-auth-animate className="space-y-3">
-          <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-400 uppercase">
-            <span className="h-px flex-1 bg-slate-300/70" />
-            <span>o</span>
-            <span className="h-px flex-1 bg-slate-300/70" />
-          </div>
-
-          <button
             type="button"
             disabled={isSubmitting}
             onClick={() => void onSignInWithGoogle()}
-            className="flex w-full items-center justify-center gap-2.5 rounded-full border border-white/90 bg-white/90 py-3.5 text-sm font-bold text-slate-800 shadow-sm backdrop-blur-md transition active:scale-[0.98] disabled:opacity-60"
+            className={`flex w-full items-center justify-center gap-2.5 rounded-full py-3.5 text-sm font-bold transition active:scale-[0.98] disabled:opacity-60 ${
+              FEATURES.emailAuthEnabled
+                ? 'border border-white/90 bg-white/90 text-slate-800 shadow-sm backdrop-blur-md'
+                : 'bg-slate-900 text-white shadow-[0_12px_28px_rgba(15,23,42,0.24)]'
+            }`}
           >
             <GoogleLogo />
             <span>Continuar con Google</span>
