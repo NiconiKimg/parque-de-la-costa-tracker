@@ -1,0 +1,316 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+  --color-adrenalina: #f97316;
+  --color-familiar: #0ea5a4;
+  --color-ink: #0f172a;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    height: 100dvh;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #eef4f0;
+    color: #0f172a;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.tabular-nums-display {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Estilo del mapa (0 API key) */
+.pdc-map-container {
+  background: #d8ece8;
+}
+
+.pdc-map-container:not(.is-sat) .leaflet-tile-pane {
+  filter: saturate(0.95) contrast(0.98) brightness(1.02);
+}
+
+.pdc-map-container .leaflet-control-attribution {
+  font-size: 9px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(6px);
+  border-radius: 6px 0 0 0;
+  padding: 1px 5px;
+  margin-bottom: 0;
+}
+
+/* Marcadores ilustrados SVG */
+.pdc-marker-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.pdc-marker {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 9999px;
+  padding: 2.5px;
+  background: #ffffff;
+  box-shadow: 0 7px 20px rgba(15, 23, 42, 0.25);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+  cursor: pointer;
+}
+
+.pdc-marker-art {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  overflow: hidden;
+  border: 2px solid #ffffff;
+  background: #ffffff;
+}
+
+.pdc-marker-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pdc-marker.is-selected {
+  transform: scale(1.24);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.36);
+  z-index: 500;
+}
+
+.pdc-marker.is-visited.cat-adrenalina {
+  background: linear-gradient(135deg, #fb923c, #ea580c);
+}
+
+.pdc-marker.is-visited.cat-familiar {
+  background: linear-gradient(135deg, #2dd4bf, #0f766e);
+}
+
+.pdc-marker.is-unvisited {
+  background: #94a3b8;
+}
+
+.pdc-marker.is-unvisited .pdc-marker-art svg {
+  filter: grayscale(100%) contrast(0.95);
+  opacity: 0.78;
+}
+
+.pdc-marker.is-closed {
+  background: #cbd5e1;
+  opacity: 0.74;
+}
+
+.pdc-marker.is-closed .pdc-marker-art svg {
+  filter: grayscale(100%);
+  opacity: 0.6;
+}
+
+.pdc-marker-count {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: #0f172a;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+}
+
+.pdc-marker-wish {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #f43f5e;
+  color: #ffffff;
+  font-size: 10px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(244, 63, 94, 0.35);
+}
+
+.pdc-marker-score {
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
+  white-space: nowrap;
+}
+
+.pdc-marker-closed-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #f59e0b;
+  border: 2px solid #ffffff;
+}
+
+.pdc-marker-label {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 700;
+  color: #0f172a;
+  text-shadow:
+    0 1px 3px rgba(255, 255, 255, 0.96),
+    0 0 6px rgba(255, 255, 255, 0.96);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pdc-marker.is-satellite .pdc-marker-label {
+  color: #ffffff;
+  text-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.96),
+    0 0 6px rgba(15, 23, 42, 0.9);
+}
+
+/* Punto azul GPS en vivo */
+.pdc-user-dot-wrap {
+  background: transparent;
+  border: none;
+}
+
+.pdc-user-dot {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #2563eb;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.55);
+}
+
+.pdc-user-dot::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 9999px;
+  background: rgba(37, 99, 235, 0.22);
+  animation: pdc-gps-pulse 2s ease-out infinite;
+}
+
+@keyframes pdc-gps-pulse {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* Linea animada desde GPS al juego seleccionado */
+@keyframes pdc-route-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.pdc-route-line {
+  animation: pdc-route-dash 1.2s linear infinite;
+}
+
+/* Pin manual "Estoy aca" */
+.pdc-manual-pin {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #4f46e5;
+  border: 3px solid #ffffff;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.55);
+}
+
+.pdc-manual-pin span {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: 9999px;
+  background: #312e81;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Marcadores compactos de banos (WC) */
+.pdc-restroom-wrap {
+  background: transparent;
+  border: none;
+}
+
+.pdc-restroom-pin {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  background: #0369a1;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 10px rgba(3, 105, 161, 0.36);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+  cursor: pointer;
+}
+
+.pdc-restroom-pin.is-selected {
+  transform: scale(1.24);
+  background: #0f172a;
+}

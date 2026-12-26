@@ -1,0 +1,19 @@
+{
+  "name": "Parque de la Costa · Pasaporte Full",
+  "short_name": "PDC Tracker",
+  "description": "Mapa en vivo, contador de subidas y puntajes del grupo en el Parque de la Costa.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#EEF4F0",
+  "theme_color": "#0F172A",
+  "lang": "es-AR",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
