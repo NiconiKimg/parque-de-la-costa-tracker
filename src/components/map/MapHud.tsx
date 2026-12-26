@@ -7,6 +7,7 @@ import {
   Loader2,
   LocateFixed,
   MapPin,
+  Navigation,
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -23,8 +24,10 @@ interface MapHudProps {
   readonly filter: RideFilter;
   readonly activeMember: Member;
   readonly geoStatus: GeoPermissionState;
+  readonly gpsStatusNotice: string | null;
   readonly hasManualPosition: boolean;
   readonly isPlacingPin: boolean;
+  readonly navMode: boolean;
   readonly wishlistEnabled: boolean;
   readonly showRestrooms: boolean;
   readonly layerMode: MapLayerMode;
@@ -35,6 +38,7 @@ interface MapHudProps {
   readonly onRecenterGps: () => void;
   readonly onTogglePlacePin: () => void;
   readonly onClearManualPosition: () => void;
+  readonly onToggleNavMode: () => void;
   readonly onToggleRestrooms: () => void;
   readonly onLayerChange: (next: MapLayerMode) => void;
   readonly onBackToExcursions: () => void;
@@ -60,8 +64,10 @@ export function MapHud({
   filter,
   activeMember,
   geoStatus,
+  gpsStatusNotice,
   hasManualPosition,
   isPlacingPin,
+  navMode,
   wishlistEnabled,
   showRestrooms,
   layerMode,
@@ -72,6 +78,7 @@ export function MapHud({
   onRecenterGps,
   onTogglePlacePin,
   onClearManualPosition,
+  onToggleNavMode,
   onToggleRestrooms,
   onLayerChange,
   onBackToExcursions,
@@ -234,6 +241,12 @@ export function MapHud({
               )}
             </div>
           )}
+
+          {gpsStatusNotice && !isPlacingPin && (
+            <div className="self-start rounded-full border border-white/70 bg-slate-900/82 px-3 py-1 text-[11px] font-medium text-white shadow-sm backdrop-blur-md">
+              {gpsStatusNotice}
+            </div>
+          )}
         </div>
       </header>
 
@@ -289,6 +302,18 @@ export function MapHud({
           title={showRestrooms ? 'Ocultar baños' : 'Mostrar baños'}
         >
           WC
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleNavMode}
+          className={`flex h-11 w-11 items-center justify-center rounded-full border border-white/80 shadow-[0_8px_24px_rgba(15,23,42,0.16)] backdrop-blur-xl transition active:scale-90 ${
+            navMode ? 'bg-orange-500 text-white' : 'bg-white/92 text-slate-800'
+          }`}
+          aria-label={navMode ? 'Salir de modo guía' : 'Activar modo guía'}
+          title="Modo guía"
+        >
+          <Navigation className="h-4 w-4" />
         </button>
 
         <button

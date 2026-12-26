@@ -1,4 +1,4 @@
-import { Check, Download, FileText, Heart, RefreshCw, Sparkles } from 'lucide-react';
+import { Download, RefreshCw, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   animateStaggerRows,
@@ -13,21 +13,19 @@ import {
   type RideStats,
   type TripSummary,
 } from '../../utils/tripAnalytics';
+import { AmbientBackdrop } from '../ui/AmbientBackdrop';
 
 interface TripSummaryViewProps {
   readonly rides: readonly RideDefinition[];
   readonly statsMap: ReadonlyMap<string, RideStats>;
   readonly tripState: TripState;
   readonly summary: TripSummary;
-  readonly isCreator: boolean;
   readonly currentUserId: string;
   readonly wishlistEnabled: boolean;
   readonly parkStatus: ParkStatusResponse;
   readonly isRefreshingStatus: boolean;
   readonly onRefreshStatus: () => void;
   readonly onToggleWishlistEnabled: () => void;
-  readonly onClearMyWishlist: () => void;
-  readonly onGenerateReport: () => void;
   readonly onOpenWrapped: () => void;
   readonly onExportBackup: () => void;
   readonly onSelectRide: (rideId: string) => void;
@@ -40,15 +38,12 @@ export function TripSummaryView({
   statsMap,
   tripState,
   summary,
-  isCreator,
   currentUserId,
   wishlistEnabled,
   parkStatus,
   isRefreshingStatus,
   onRefreshStatus,
   onToggleWishlistEnabled,
-  onClearMyWishlist,
-  onGenerateReport,
   onOpenWrapped,
   onExportBackup,
   onSelectRide,
@@ -83,7 +78,7 @@ export function TripSummaryView({
     return () => {
       ctx.revert();
     };
-  }, [mode, selectedMemberId, summary.totalRidesCount, tripState.reportGeneratedAt]);
+  }, [mode, selectedMemberId, summary.totalRidesCount]);
 
   const adrenalinaPct =
     summary.adrenalinaTotal > 0
@@ -94,18 +89,17 @@ export function TripSummaryView({
       ? Math.round((summary.familiarVisited / summary.familiarTotal) * 100)
       : 0;
 
-  const activeWishlist = mode === 'group' ? summary.wishlistItems : personal.wishlistItems;
-  const activeWishlistDone =
-    mode === 'group' ? summary.wishlistCompleted : personal.wishlistCompleted;
   const activeTopRides = mode === 'group' ? summary.topRides : personal.topRides;
   const activeTimeline = mode === 'group' ? summary.timeline : personal.timeline;
 
   return (
-    <main
-      ref={containerRef}
-      className="h-full w-full overflow-y-auto bg-[#f7f9f8] px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))]"
-    >
-      <div className="mx-auto max-w-md space-y-7">
+    <main className="relative h-full w-full overflow-y-auto bg-[#f7f9f8]">
+      <AmbientBackdrop tone="teal" />
+
+      <div
+        ref={containerRef}
+        className="relative z-10 mx-auto max-w-md space-y-7 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[calc(6.5rem+env(safe-area-inset-bottom))]"
+      >
         <header className="space-y-4">
           <div>
             <p className="text-[11px] font-bold tracking-[0.14em] text-slate-400 uppercase">
@@ -116,7 +110,7 @@ export function TripSummaryView({
             </h1>
           </div>
 
-          <div className="grid grid-cols-2 rounded-full bg-slate-200/80 p-1">
+          <div className="grid grid-cols-2 rounded-full bg-white/80 p-1 shadow-xs backdrop-blur-md">
             <button
               type="button"
               onClick={() => setMode('group')}
@@ -153,7 +147,7 @@ export function TripSummaryView({
                     className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition ${
                       active
                         ? 'bg-slate-900 text-white'
-                        : 'bg-white text-slate-600'
+                        : 'bg-white/85 text-slate-600'
                     }`}
                   >
                     <span
@@ -255,7 +249,7 @@ export function TripSummaryView({
                   {summary.adrenalinaVisited}/{summary.adrenalinaTotal}
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
                 <div
                   data-progress-width={`${adrenalinaPct}%`}
                   className="h-full rounded-full bg-orange-500"
@@ -271,7 +265,7 @@ export function TripSummaryView({
                   {summary.familiarVisited}/{summary.familiarTotal}
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
                 <div
                   data-progress-width={`${familiarPct}%`}
                   className="h-full rounded-full bg-teal-600"
@@ -282,73 +276,24 @@ export function TripSummaryView({
           </section>
         )}
 
-        {wishlistEnabled && (
-          <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.12em] text-slate-400 uppercase">
-                <Heart className="h-3.5 w-3.5 text-rose-500" />
-                <span>{mode === 'group' ? 'Wishlist del grupo' : 'Tu wishlist'}</span>
-              </h2>
-              <div className="flex items-center gap-3">
-                {activeWishlist.length > 0 && (
-                  <span className="tabular-nums-display text-xs font-bold text-slate-600">
-                    {activeWishlistDone}/{activeWishlist.length}
-                  </span>
-                )}
-                {mode === 'personal' &&
-                  selectedMember.id === currentUserId &&
-                  personal.wishlistItems.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={onClearMyWishlist}
-                      className="text-[11px] font-semibold text-rose-600"
-                    >
-                      Limpiar
-                    </button>
-                  )}
-              </div>
-            </div>
-
-            {activeWishlist.length === 0 ? (
-              <p className="text-sm text-slate-500">
-                Tocá el corazón en cualquier juego para sumarlo a la wishlist.
-              </p>
-            ) : (
-              <div className="divide-y divide-slate-200/80 border-t border-slate-200/80">
-                {activeWishlist.map((item) => (
-                  <button
-                    key={item.ride.id}
-                    type="button"
-                    onClick={() => onSelectRide(item.ride.id)}
-                    className="flex w-full items-center justify-between py-2.5 text-left"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                          item.completed
-                            ? 'bg-teal-600 text-white'
-                            : 'border border-slate-300 bg-white'
-                        }`}
-                      >
-                        {item.completed && <Check className="h-3 w-3" />}
-                      </span>
-                      <span
-                        className={`truncate text-sm font-semibold ${
-                          item.completed ? 'text-slate-400 line-through' : 'text-slate-900'
-                        }`}
-                      >
-                        {item.ride.name}
-                      </span>
-                    </div>
-                    {mode === 'group' && item.count > 1 && (
-                      <span className="tabular-nums-display text-xs font-bold text-rose-500">
-                        {item.count}x
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
+        {mode === 'group' && (
+          <section className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenWrapped}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-orange-500 to-teal-600 px-4 py-3 text-xs font-bold text-white shadow-sm transition active:scale-95"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>Ver Wrapped</span>
+            </button>
+            <button
+              type="button"
+              onClick={onExportBackup}
+              className="flex items-center gap-1.5 rounded-full border border-slate-300 bg-white/90 px-4 py-3 text-xs font-bold text-slate-800 transition active:scale-95"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>JSON</span>
+            </button>
           </section>
         )}
 
@@ -405,78 +350,6 @@ export function TripSummaryView({
                   </span>
                 </div>
               ))}
-            </div>
-          </section>
-        )}
-
-        {mode === 'group' && (
-          <section className="space-y-3 border-y border-slate-200/80 py-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-slate-700" />
-                <h2 className="text-sm font-extrabold text-slate-900">
-                  Informe final del día
-                </h2>
-              </div>
-              {tripState.reportGeneratedAt && (
-                <span className="tabular-nums-display text-[11px] font-semibold text-teal-700">
-                  Listo · {formatTime(tripState.reportGeneratedAt)}
-                </span>
-              )}
-            </div>
-
-            {tripState.reportGeneratedAt ? (
-              <p className="text-xs text-slate-600">
-                Cerraron el día con{' '}
-                <strong className="text-slate-900">
-                  {summary.uniqueVisitedCount} juegos
-                </strong>{' '}
-                y{' '}
-                <strong className="text-slate-900">
-                  {summary.totalRidesCount} subidas
-                </strong>
-                {summary.mostRepeated
-                  ? `, repitiendo ${summary.mostRepeated.ride.name} (${summary.mostRepeated.visitCount}x)`
-                  : ''}
-                .
-                {summary.wishlistItems.length > 0
-                  ? ` Completaron ${summary.wishlistCompleted}/${summary.wishlistItems.length} de la wishlist.`
-                  : ''}
-              </p>
-            ) : (
-              <p className="text-xs text-slate-500">
-                {isCreator
-                  ? 'Como organizador podés generar el cierre oficial para que todo el grupo lo vea.'
-                  : 'Cuando el organizador cierre la excursión vas a ver el informe acá.'}
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={onOpenWrapped}
-                className="flex items-center gap-1.5 rounded-full bg-gradient-to-r from-orange-500 to-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition active:scale-95"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Ver Wrapped</span>
-              </button>
-              {isCreator && (
-                <button
-                  type="button"
-                  onClick={onGenerateReport}
-                  className="rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white transition active:scale-95"
-                >
-                  {tripState.reportGeneratedAt ? 'Actualizar informe' : 'Generar informe'}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onExportBackup}
-                className="flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 transition active:scale-95"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Descargar JSON</span>
-              </button>
             </div>
           </section>
         )}

@@ -374,9 +374,6 @@ export function WrappedModal({
                 <h2 className="text-3xl font-extrabold tracking-tight">
                   Tu tarjeta lista
                 </h2>
-                <p className="text-sm text-white/70">
-                  Guardá la imagen vertical en alta resolución para compartir con tu grupo.
-                </p>
               </div>
 
               <div

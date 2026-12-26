@@ -2,6 +2,7 @@ import { Check, ChevronRight, Copy, LogOut, Plus, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { animateExcursionsEntrance, gsap } from '../../animations';
 import type { AuthUser, ExcursionSummary } from '../../types';
+import { AmbientBackdrop } from '../ui/AmbientBackdrop';
 
 interface ExcursionsViewProps {
   readonly user: AuthUser;
@@ -85,8 +86,12 @@ export function ExcursionsView({
   };
 
   return (
-    <main className="h-full w-full overflow-y-auto bg-[#f7f9f8] px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
-      <div ref={containerRef} className="mx-auto max-w-md space-y-6">
+    <main className="relative h-full w-full overflow-y-auto bg-[#f7f9f8]">
+      <AmbientBackdrop tone="teal" />
+      <div
+        ref={containerRef}
+        className="relative z-10 mx-auto max-w-md space-y-6 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]"
+      >
         <header data-excursion-animate className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <span

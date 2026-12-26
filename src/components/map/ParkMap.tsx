@@ -3,17 +3,25 @@ import { useEffect, useRef } from 'react';
 import type { RestroomLocation } from '../../data/restrooms';
 import { getRideSvg } from '../../data/rideIcons';
 import { PARK_BOUNDS, PARK_CENTER } from '../../data/rides';
+import { calculateDistanceMeters } from '../../services/geoService';
 import { findParkRoute } from '../../services/pathfindingService';
 import type { Coordinates, GeoPosition, RideDefinition } from '../../types';
 import type { RideStats } from '../../utils/tripAnalytics';
 
 export type MapLayerMode = 'osm' | 'satellite' | 'topo' | 'streets';
 
+export interface NavDestination {
+  readonly type: 'ride' | 'restroom';
+  readonly id: string;
+}
+
 export interface MapLayerOption {
   readonly id: MapLayerMode;
   readonly label: string;
   readonly url: string;
+  readonly subdomains?: string;
   readonly attribution: string;
+  readonly maxNativeZoom: number;
   readonly maxZoom: number;
   readonly darkLabels: boolean;
 }
@@ -22,8 +30,10 @@ export const MAP_LAYER_OPTIONS: readonly MapLayerOption[] = [
   {
     id: 'osm',
     label: 'Estándar',
-    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+    subdomains: 'abc',
     attribution: '&copy; OpenStreetMap',
+    maxNativeZoom: 18,
     maxZoom: 19,
     darkLabels: false,
   },
@@ -32,6 +42,7 @@ export const MAP_LAYER_OPTIONS: readonly MapLayerOption[] = [
     label: 'Satélite',
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     attribution: '&copy; Esri World Imagery',
+    maxNativeZoom: 19,
     maxZoom: 19,
     darkLabels: true,
   },
@@ -40,6 +51,7 @@ export const MAP_LAYER_OPTIONS: readonly MapLayerOption[] = [
     label: 'Relieve',
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
     attribution: '&copy; Esri Topo',
+    maxNativeZoom: 17,
     maxZoom: 19,
     darkLabels: false,
   },
@@ -48,31 +60,50 @@ export const MAP_LAYER_OPTIONS: readonly MapLayerOption[] = [
     label: 'Urbano',
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
     attribution: '&copy; Esri Streets',
+    maxNativeZoom: 17,
     maxZoom: 19,
     darkLabels: false,
   },
 ];
+
+const PARK_GPS_RADIUS_METERS = 800;
 
 function getLayerOption(mode: MapLayerMode): MapLayerOption {
   return (
     MAP_LAYER_OPTIONS.find((item) => item.id === mode) ?? {
       id: 'osm',
       label: 'Estándar',
-      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
+      subdomains: 'abc',
       attribution: '&copy; OpenStreetMap',
+      maxNativeZoom: 18,
       maxZoom: 19,
       darkLabels: false,
     }
   );
 }
 
+function createTileLayer(mode: MapLayerMode): L.TileLayer {
+  const config = getLayerOption(mode);
+  return L.tileLayer(config.url, {
+    attribution: config.attribution,
+    subdomains: config.subdomains ?? 'abc',
+    maxNativeZoom: config.maxNativeZoom,
+    maxZoom: config.maxZoom,
+    keepBuffer: 4,
+    updateWhenZooming: false,
+  });
+}
+
 interface ParkMapProps {
+  readonly isVisible: boolean;
   readonly rides: readonly RideDefinition[];
   readonly restrooms: readonly RestroomLocation[];
   readonly showRestrooms: boolean;
   readonly statsMap: ReadonlyMap<string, RideStats>;
   readonly selectedRideId: string | null;
-  readonly selectedRestroomId: string | null;
+  readonly navMode: boolean;
+  readonly navDestination: NavDestination | null;
   readonly userPosition: GeoPosition | null;
   readonly manualPosition: Coordinates | null;
   readonly isPlacingPin: boolean;
@@ -160,12 +191,14 @@ function buildRestroomIcon(label: string, isSelected: boolean): L.DivIcon {
 }
 
 export function ParkMap({
+  isVisible,
   rides,
   restrooms,
   showRestrooms,
   statsMap,
   selectedRideId,
-  selectedRestroomId,
+  navMode,
+  navDestination,
   userPosition,
   manualPosition,
   isPlacingPin,
@@ -206,21 +239,17 @@ export function ParkMap({
 
     const map = L.map(container, {
       center: [PARK_CENTER.lat, PARK_CENTER.lng],
-      zoom: 16.5,
-      zoomSnap: 0.5,
+      zoom: 17,
+      zoomSnap: 1,
       minZoom: 15,
       maxZoom: 19,
       zoomControl: false,
-      maxBounds: bounds.pad(0.85),
-      maxBoundsViscosity: 0.7,
+      maxBounds: bounds.pad(0.65),
+      maxBoundsViscosity: 0.85,
     });
 
-    const initialConfig = getLayerOption(layerMode);
-    tileLayerRef.current = L.tileLayer(initialConfig.url, {
-      attribution: initialConfig.attribution,
-      maxZoom: initialConfig.maxZoom,
-    }).addTo(map);
-
+    const initialLayer = createTileLayer(layerMode).addTo(map);
+    tileLayerRef.current = initialLayer;
     markersLayerRef.current = L.layerGroup().addTo(map);
     restroomsLayerRef.current = L.layerGroup().addTo(map);
 
@@ -247,18 +276,41 @@ export function ParkMap({
 
   useEffect(() => {
     const map = mapRef.current;
+    if (!map || !isVisible) return;
+    const timerId = window.setTimeout(() => {
+      map.invalidateSize({ animate: false });
+    }, 60);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [isVisible]);
+
+  useEffect(() => {
+    const map = mapRef.current;
     if (!map) return;
 
-    if (tileLayerRef.current) {
-      map.removeLayer(tileLayerRef.current);
-    }
+    const previousLayer = tileLayerRef.current;
+    const nextLayer = createTileLayer(layerMode);
+    let swapped = false;
 
-    const config = getLayerOption(layerMode);
-    tileLayerRef.current = L.tileLayer(config.url, {
-      attribution: config.attribution,
-      maxZoom: config.maxZoom,
-    }).addTo(map);
-    tileLayerRef.current.bringToBack();
+    const finishSwap = (): void => {
+      if (swapped) return;
+      swapped = true;
+      if (previousLayer && previousLayer !== nextLayer && map.hasLayer(previousLayer)) {
+        map.removeLayer(previousLayer);
+      }
+    };
+
+    nextLayer.once('load', finishSwap);
+    nextLayer.addTo(map);
+    nextLayer.bringToBack();
+    tileLayerRef.current = nextLayer;
+
+    const fallbackId = window.setTimeout(finishSwap, 1600);
+    return () => {
+      window.clearTimeout(fallbackId);
+      nextLayer.off('load', finishSwap);
+    };
   }, [layerMode]);
 
   useEffect(() => {
@@ -266,10 +318,11 @@ export function ParkMap({
     if (!layer) return;
     layer.clearLayers();
     const darkLabels = getLayerOption(layerMode).darkLabels;
+    const navRideId = navDestination?.type === 'ride' ? navDestination.id : null;
 
     for (const ride of rides) {
       const stats = statsMap.get(ride.id);
-      const isSelected = ride.id === selectedRideId;
+      const isSelected = ride.id === selectedRideId || ride.id === navRideId;
       const marker = L.marker([ride.coordinates.lat, ride.coordinates.lng], {
         icon: buildMarkerIcon(ride, stats, isSelected, darkLabels, wishlistEnabled),
         zIndexOffset: isSelected ? 600 : (stats?.visitCount ?? 0) > 0 ? 200 : 0,
@@ -284,16 +337,17 @@ export function ParkMap({
       });
       marker.addTo(layer);
     }
-  }, [rides, statsMap, selectedRideId, layerMode, wishlistEnabled, onSelectRide]);
+  }, [rides, statsMap, selectedRideId, navDestination, layerMode, wishlistEnabled, onSelectRide]);
 
   useEffect(() => {
     const layer = restroomsLayerRef.current;
     if (!layer) return;
     layer.clearLayers();
     if (!showRestrooms) return;
+    const navRestroomId = navDestination?.type === 'restroom' ? navDestination.id : null;
 
     for (const wc of restrooms) {
-      const isSelected = wc.id === selectedRestroomId;
+      const isSelected = wc.id === navRestroomId;
       const marker = L.marker([wc.coordinates.lat, wc.coordinates.lng], {
         icon: buildRestroomIcon(wc.label, isSelected),
         zIndexOffset: isSelected ? 650 : 120,
@@ -308,9 +362,13 @@ export function ParkMap({
       });
       marker.addTo(layer);
     }
-  }, [restrooms, showRestrooms, selectedRestroomId, onSelectRestroom]);
+  }, [restrooms, showRestrooms, navDestination, onSelectRestroom]);
 
-  const effectiveOrigin: Coordinates | null = manualPosition ?? userPosition;
+  const gpsIsInsidePark =
+    userPosition !== null &&
+    calculateDistanceMeters(userPosition, PARK_CENTER) <= PARK_GPS_RADIUS_METERS;
+  const effectiveOrigin: Coordinates | null =
+    manualPosition ?? (gpsIsInsidePark ? userPosition : null);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -372,26 +430,32 @@ export function ParkMap({
     const map = mapRef.current;
     if (!map) return;
 
-    const selectedRide = rides.find((ride) => ride.id === selectedRideId);
-    const selectedRestroom = restrooms.find((wc) => wc.id === selectedRestroomId);
+    const targetRide =
+      navDestination?.type === 'ride'
+        ? rides.find((ride) => ride.id === navDestination.id)
+        : null;
+    const targetRestroom =
+      navDestination?.type === 'restroom'
+        ? restrooms.find((wc) => wc.id === navDestination.id)
+        : null;
 
-    const targetCoords = selectedRide?.coordinates ?? selectedRestroom?.coordinates ?? null;
-    const routeColor = selectedRide
-      ? selectedRide.category === 'adrenalina'
+    const targetCoords = targetRide?.coordinates ?? targetRestroom?.coordinates ?? null;
+    const routeColor = targetRide
+      ? targetRide.category === 'adrenalina'
         ? '#f97316'
         : '#0ea5a4'
       : '#0369a1';
 
-    if (targetCoords && effectiveOrigin) {
+    if (navMode && targetCoords && effectiveOrigin) {
       const route = findParkRoute(effectiveOrigin, targetCoords);
       const points: L.LatLngExpression[] = route.points.map((pt) => [pt.lat, pt.lng]);
 
       if (!routeLineRef.current) {
         routeLineRef.current = L.polyline(points, {
           color: routeColor,
-          weight: 4,
-          opacity: 0.92,
-          dashArray: '7 9',
+          weight: 4.5,
+          opacity: 0.94,
+          dashArray: '8 9',
           lineCap: 'round',
           lineJoin: 'round',
           className: 'pdc-route-line',
@@ -401,42 +465,40 @@ export function ParkMap({
         routeLineRef.current.setLatLngs(points);
         routeLineRef.current.setStyle({ color: routeColor });
       }
+
+      const routeBounds = L.latLngBounds(points);
+      map.fitBounds(routeBounds, {
+        paddingTopLeft: [48, 118],
+        paddingBottomRight: [56, 150],
+        maxZoom: 18,
+        animate: true,
+        duration: 0.45,
+      });
     } else if (routeLineRef.current) {
       routeLineRef.current.remove();
       routeLineRef.current = null;
     }
-  }, [rides, restrooms, selectedRideId, selectedRestroomId, effectiveOrigin]);
+  }, [rides, restrooms, navMode, navDestination, effectiveOrigin]);
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !selectedRideId) return;
+    if (!map || !selectedRideId || navMode) return;
     const target = rides.find((ride) => ride.id === selectedRideId);
     if (!target) return;
 
-    map.flyTo([target.coordinates.lat - 0.00055, target.coordinates.lng], 18, {
-      duration: 0.55,
+    map.flyTo([target.coordinates.lat - 0.00045, target.coordinates.lng], 18, {
+      duration: 0.48,
     });
-  }, [selectedRideId, rides]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !selectedRestroomId) return;
-    const target = restrooms.find((wc) => wc.id === selectedRestroomId);
-    if (!target) return;
-
-    map.flyTo([target.coordinates.lat, target.coordinates.lng], 18, {
-      duration: 0.5,
-    });
-  }, [selectedRestroomId, restrooms]);
+  }, [selectedRideId, rides, navMode]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || focusSignal === 0) return;
 
     if (effectiveOrigin) {
-      map.flyTo([effectiveOrigin.lat, effectiveOrigin.lng], 18, { duration: 0.55 });
+      map.flyTo([effectiveOrigin.lat, effectiveOrigin.lng], 18, { duration: 0.5 });
     } else {
-      map.flyTo([PARK_CENTER.lat, PARK_CENTER.lng], 16.5, { duration: 0.55 });
+      map.flyTo([PARK_CENTER.lat, PARK_CENTER.lng], 17, { duration: 0.5 });
     }
   }, [focusSignal, effectiveOrigin]);
 

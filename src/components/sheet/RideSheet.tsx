@@ -20,7 +20,7 @@ import {
   animateWishlistPop,
   gsap,
 } from '../../animations';
-import { buildDirectionsUrl, formatDistance } from '../../services/geoService';
+import { formatDistance } from '../../services/geoService';
 import { findParkRoute } from '../../services/pathfindingService';
 import type { Coordinates, Member, RideDefinition, ScoreValue } from '../../types';
 import type { RideStats } from '../../utils/tripAnalytics';
@@ -33,6 +33,7 @@ interface RideSheetProps {
   readonly originPosition: Coordinates | null;
   readonly wishlistEnabled: boolean;
   readonly onClose: () => void;
+  readonly onNavigate: (rideId: string) => void;
   readonly onIncrement: (rideId: string) => void;
   readonly onDecrement: (rideId: string) => void;
   readonly onRate: (rideId: string, score: ScoreValue, note: string) => void;
@@ -51,6 +52,7 @@ export function RideSheet({
   originPosition,
   wishlistEnabled,
   onClose,
+  onNavigate,
   onIncrement,
   onDecrement,
   onRate,
@@ -115,7 +117,6 @@ export function RideSheet({
   const route = originPosition
     ? findParkRoute(originPosition, ride.coordinates)
     : null;
-  const directionsUrl = buildDirectionsUrl(ride.coordinates, ride.name);
   const isManualClosed = availability === 'manual_closed';
 
   const goPrevSlide = (): void => {
@@ -306,19 +307,21 @@ export function RideSheet({
               </h2>
             </div>
 
-            <a
-              href={directionsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onNavigate(ride.id);
+              }}
               className="flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-slate-900 shadow-sm transition active:scale-95"
             >
               <Navigation className="h-3.5 w-3.5" />
               <span>
                 {route
                   ? `${formatDistance(route.distanceMeters)} · ${route.walkingMinutes} min`
-                  : 'Ir'}
+                  : 'Guiarme'}
               </span>
-            </a>
+            </button>
           </div>
         </div>
 
@@ -460,14 +463,16 @@ export function RideSheet({
               >
                 {isManualClosed ? 'Marcar como abierto' : 'Marcar como cerrado hoy'}
               </button>
-              <a
-                href={directionsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onNavigate(ride.id);
+                }}
                 className="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-4"
               >
-                Cómo llegar
-              </a>
+                Ver ruta en el mapa
+              </button>
             </div>
           </div>
         </div>

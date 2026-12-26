@@ -1,4 +1,5 @@
 export { gsap, GSAP_DURATION, GSAP_EASE, prefersReducedMotion } from './gsapConfig';
+export { animateAmbientBackdrop, animateDockPulse } from './ambientAnimations';
 export {
   animateAuthBackdrop,
   animateAuthEntrance,

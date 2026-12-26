@@ -41,6 +41,6 @@ export interface TripState {
   readonly updatedAt: number;
 }
 
-export type ViewMode = 'map' | 'list' | 'summary';
+export type ViewMode = 'map' | 'list' | 'wishlist' | 'summary';
 export type RideFilter = 'all' | 'adrenalina' | 'familiar' | 'pending' | 'wishlist';
 export type ListSort = 'nearest' | 'pending' | 'score' | 'rides';
